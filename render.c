@@ -230,18 +230,22 @@ static double granulation(V3 n, double scale) {
 
 /* Photosphere. Blackbody is normalised to unit luminance, so relative
    brightness is carried explicitly: a granule 5% hotter is 22% brighter. */
-static V3 photosphere(V3 n, const State *s) {
+static V3 photosphere(V3 n, const State *s, double u) {
+    /* the exposed core has no photosphere worth resolving: kill the
+       convection once the envelope is gone, or it reads as a marble */
+    double conv = (1.0 + 1.6*s->loss)*(1.0 - smoothstep(0.70, 0.775, u));
     double g  = granulation(n, 8.0);
     /* giants convect in a handful of huge cells rather than a fine mesh */
     double g2 = smoothstep(0.22, 0.78, fbm(vmul(n, 2.1), 2));
-    double dT = ((g-0.5)*0.13 + (g2-0.5)*0.11*(1.0 + 2.0*s->loss))*(1.0 + 1.6*s->loss);
+    double dT = ((g-0.5)*0.13 + (g2-0.5)*0.11*(1.0 + 2.0*s->loss))*conv;
     double T  = s->T*(1.0 + dT);
     double bright = pow(T/s->T, 4.0);
 
     double lat  = asin(clamp(n.y, -1.0, 1.0));
     double band = exp(-sq(lat/0.42)) + 0.55*exp(-sq((fabs(lat)-0.55)/0.30));
     double spot = fbm(v3(n.x*11.0, n.y*17.0, n.z*11.0), 3);
-    double cover = smoothstep(0.66 - 0.14*s->spots, 0.80, spot)*band*s->spots;
+    double cover = smoothstep(0.66 - 0.14*s->spots, 0.80, spot)*band*s->spots
+                   *(1.0 - smoothstep(0.70, 0.775, u));
     T *= (1.0 - 0.42*cover);
     bright *= (1.0 - 0.62*cover);
     return vmul(blackbody(T), bright);
@@ -374,7 +378,7 @@ static void shade(double px, double py, double u, const Camera *cam,
 
     if (solid) {
         V3 n = vnorm(vadd(o, vmul(d, th)));
-        V3 base = photosphere(n, s);
+        V3 base = photosphere(n, s, u);
         double mu = clamp(-vdot(n, d), 0.0, 1.0);
         /* Eddington limb darkening. Blue darkens hardest, so the limb turns
            red and orange for the same reason a sunset does. */
