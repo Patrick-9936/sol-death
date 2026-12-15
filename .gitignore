@@ -1,0 +1,10 @@
+*.mp4
+frames.bin
+frames.txt
+still-*.ppm
+still-*.png
+chunks/
+sun
+check
+decoded.y
+.DS_Store
