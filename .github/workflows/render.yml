@@ -1,0 +1,54 @@
+name: render
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libx264-dev python3
+
+      - name: Build
+        run: |
+          export W=1280 H=720 FPS=30 NFRAMES=1200 NTHREADS=4
+          sh build.sh
+          ls -l sun
+
+      - name: Render
+        run: |
+          nproc
+          ./sun 0 1200 4
+          ls -l frames.bin
+
+      - name: Mux
+        run: |
+          export W=1280 H=720 FPS=30 NFRAMES=1200 OUT=Sun-Death.mp4
+          python3 pack.py
+          ls -l Sun-Death.mp4
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete sun-death-v1 --yes --cleanup-tag || true
+          gh release create sun-death-v1 Sun-Death.mp4 \
+            --title "The Sun, five billion years from now" \
+            --notes "Volumetric render, 1280x720, 40 s. Rendered from source in this repository: main sequence, subgiant, red giant tip at 168 solar radii, helium flash, asymptotic giant branch with thermal pulses, envelope ejection, planetary nebula, white dwarf."
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-death-mp4
+          path: Sun-Death.mp4
+          retention-days: 30
