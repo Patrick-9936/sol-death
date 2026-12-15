@@ -12,7 +12,7 @@ static void init_video(void){
  p.i_width=W;p.i_height=H;p.i_csp=X264_CSP_I420;p.i_fps_num=FPS;p.i_fps_den=1;
  p.i_timebase_num=1;p.i_timebase_den=FPS;p.b_vfr_input=0;
  p.i_keyint_max=FPS*2;p.b_repeat_headers=0;p.b_annexb=0;
- p.rc.i_rc_method=X264_RC_CRF;p.rc.f_rf_constant=16;p.i_log_level=X264_LOG_WARNING;
+ p.rc.i_rc_method=X264_RC_CRF;p.rc.f_rf_constant=18;p.i_log_level=X264_LOG_WARNING;
  p.vui.i_colmatrix=6;p.vui.i_transfer=1;p.vui.i_colorprim=1;
  if(x264_param_apply_profile(&p,"main"))exit(3);
  enc=x264_encoder_open(&p);if(!enc||x264_picture_alloc(&pic,p.i_csp,W,H))exit(4);
