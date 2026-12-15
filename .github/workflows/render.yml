@@ -5,12 +5,23 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  W: 1280
+  H: 720
+  FPS: 30
+  NFRAMES: 1200
+  CHUNK: 120
+
 jobs:
-  render:
+  # Ten runners render one slice of the timeline each. Every slice is encoded
+  # with the same parameters, so the bitstreams splice into a single film.
+  chunk:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    permissions:
-      contents: write
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
 
@@ -21,21 +32,46 @@ jobs:
 
       - name: Build
         run: |
-          export W=1280 H=720 FPS=30 NFRAMES=1200 NTHREADS=4
           sh build.sh
           ls -l sun
 
-      - name: Render
+      - name: Render slice ${{ matrix.chunk }}
         run: |
-          nproc
-          ./sun 0 1200 4
-          ls -l frames.bin
+          start=$(( ${{ matrix.chunk }} * $CHUNK ))
+          end=$(( start + $CHUNK ))
+          echo "frames $start..$((end-1))"
+          time ./sun $start $end 4
+          ls -l frames.bin frames.txt
+
+      - name: Upload slice
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: |
+            frames.bin
+            frames.txt
+          retention-days: 3
+
+  publish:
+    needs: chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect slices
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+
+      - name: Merge
+        run: python3 merge.py chunks
 
       - name: Mux
-        run: |
-          export W=1280 H=720 FPS=30 NFRAMES=1200 OUT=Sun-Death.mp4
-          python3 pack.py
-          ls -l Sun-Death.mp4
+        run: OUT=Sun-Death.mp4 python3 pack.py
 
       - name: Publish release
         env:
@@ -44,7 +80,7 @@ jobs:
           gh release delete sun-death-v1 --yes --cleanup-tag || true
           gh release create sun-death-v1 Sun-Death.mp4 \
             --title "The Sun, five billion years from now" \
-            --notes "Volumetric render, 1280x720, 40 s. Rendered from source in this repository: main sequence, subgiant, red giant tip at 168 solar radii, helium flash, asymptotic giant branch with thermal pulses, envelope ejection, planetary nebula, white dwarf."
+            --notes "Volumetric render, 1280x720, 30 fps, 40 s. Built from source in this repository: main sequence, subgiant, red giant tip at 168 solar radii, helium flash, asymptotic giant branch with thermal pulses, envelope ejection, planetary nebula, white dwarf."
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

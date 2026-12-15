@@ -291,11 +291,11 @@ static void volume_sample(V3 p, const State *s, double u, V3 *emit, double *ext)
             double eq    = 1.0 - 0.72*sq(d.y);                      /* bipolar   */
             /* turbulent clumps in 3D: dense knots and empty lanes, no radial
                starburst, so the shell reads like gas rather than fireworks */
-            double clump = pow(fbm(vmul(q, 9.0), 5), 3.0)*3.6;
+            double clump = pow(fbm(vmul(q, 9.0), 4), 3.0)*3.6;
             double fil   = 0.05 + clump;
             double rho   = cav*(inner*0.95 + outer*1.00)*eq*fil*0.034;
             double ion   = smoothstep(0.99, 0.50, rn);
-            double dust  = smoothstep(0.58, 0.92, fbm(vmul(q, 4.2), 4));
+            double dust  = smoothstep(0.58, 0.92, fbm(vmul(q, 4.2), 3));
             V3 hot  = v3(0.72, 0.96, 1.00);       /* blue-white, high excitation */
             V3 mid  = v3(0.06, 0.90, 0.74);       /* O III teal                  */
             V3 cool = v3(1.00, 0.14, 0.24);       /* H-alpha crimson             */
@@ -525,7 +525,7 @@ static void *worker(void *arg) {
         int f = next_frame++;
         pthread_mutex_unlock(&enc_lock);
 
-        double u = (double)f/(total_frames-1);
+        double u = (double)f/(NFRAMES-1);
         g_time = u*40.0;
         const Camera *cam = &cam_tab[f];
         const State  *s   = &st_tab[f];
@@ -601,12 +601,16 @@ static int render_still(double u, const char *path) {
 }
 
 int main(int argc, char **argv) {
+    /* frames [f0, f1) of the global timeline; a chunk can be rendered on its
+       own machine and the bitstreams concatenated later */
     int f0 = 0, f1 = NFRAMES;
     if (argc > 1) f0 = atoi(argv[1]);
     if (argc > 2) f1 = atoi(argv[2]);
     if (f1 > NFRAMES) f1 = NFRAMES;
-    if (f1 < 1) f1 = 1;
+    if (f0 < 0) f0 = 0;
+    if (f0 > f1) f0 = f1;
     total_frames = f1;
+    next_frame = f0;
 
     build_blackbody();
     cam_tab = malloc(sizeof(Camera)*NFRAMES);
@@ -637,10 +641,6 @@ int main(int argc, char **argv) {
     }
 
     init_video();
-    for (int f = 0; f < f0; f++) {
-        memset(pixels, 0, (size_t)W*H*4);
-        push_video(pixels, f);
-    }
 
     int nth = NTHREADS;
     if (argc > 3) nth = atoi(argv[3]);
