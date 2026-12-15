@@ -46,8 +46,10 @@ assert sync and sync[0] == 1, "first frame must be a keyframe"
 
 matrix = u(65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30)
 ftyp = box("ftyp", b"isom", u(512), b"isomiso2avc1mp41")
-mvhd = full("mvhd", u(0, 0, 1000, 16000, 65536), h(256, 0), u(0, 0), matrix, bytes(24), u(2))
-tkhd = full("tkhd", u(0, 0, 1, 0, 16000), bytes(16), matrix, u(W << 16, H << 16), flags=7)
+# movie timescale is 1000, so the movie duration is milliseconds
+dur = n * 1000 // fps
+mvhd = full("mvhd", u(0, 0, 1000, dur, 65536), h(256, 0), u(0, 0), matrix, bytes(24), u(2))
+tkhd = full("tkhd", u(0, 0, 1, 0, dur), bytes(16), matrix, u(W << 16, H << 16), flags=7)
 mdhd = full("mdhd", u(0, 0, fps * 1000, n * 1000), h(0x55C4, 0))
 hdlr = full("hdlr", u(0), b"vide", bytes(12), b"Video\0")
 vmhd = full("vmhd", bytes(8), flags=1)

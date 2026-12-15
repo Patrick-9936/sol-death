@@ -483,7 +483,7 @@ static void tonemap(unsigned char *dst, int frame) {
             r  = pow(aces(r),  1.0/2.2);
             g  = pow(aces(g),  1.0/2.2);
             bb = pow(aces(bb), 1.0/2.2);
-            double gr = (h01((uint32_t)(x*73856093) ^ (uint32_t)(y*19349663) ^ (uint32_t)(frame*2654435761U)) - 0.5)*0.022;
+            double gr = (h01((uint32_t)(x*73856093) ^ (uint32_t)(y*19349663) ^ (uint32_t)(frame*2654435761U)) - 0.5)*0.012;
             unsigned char *q = dst + (y*W+x)*4;
             q[0] = (unsigned char)(clamp(bb+gr,0,1)*255.0 + 0.5);
             q[1] = (unsigned char)(clamp(g +gr,0,1)*255.0 + 0.5);
